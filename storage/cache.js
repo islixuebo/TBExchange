@@ -129,3 +129,58 @@ export async function clearAccountCache(accountId) {
     tx.onerror = () => reject(tx.error);
   });
 }
+
+/**
+ * 本地搜索缓存邮件 (离线搜索)。
+ * 在 IndexedDB 内按 subject/from/body 子串匹配。
+ * @param {string} accountId
+ * @param {string} folderId - 限定文件夹 (可选, 传 null 搜全部文件夹)
+ * @param {string} query - 搜索关键词
+ * @param {object} [opts] - { limit }
+ * @returns {Promise<Array>}
+ */
+export async function searchMailLocal(accountId, folderId, query, opts = {}) {
+  const { limit = 100 } = opts;
+  if (!query) return [];
+  const lowerQuery = query.toLowerCase();
+
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_MAIL, "readonly");
+    const idx = tx.objectStore(STORE_MAIL).index("byAccount");
+    const req = idx.openCursor(IDBKeyRange.only(accountId));
+    const results = [];
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (cursor) {
+        const { folderId: fId, item } = cursor.value;
+        // 文件夹过滤
+        if (!folderId || fId === folderId) {
+          // 子串匹配 subject/from/body
+          const subject = (item.subject || "").toLowerCase();
+          const fromEmail =
+            (item.from && (item.from.email || "").toLowerCase()) || "";
+          const fromName =
+            (item.from && (item.from.name || "").toLowerCase()) || "";
+          const body = (item.body || "").toLowerCase();
+          if (
+            subject.includes(lowerQuery) ||
+            fromEmail.includes(lowerQuery) ||
+            fromName.includes(lowerQuery) ||
+            body.includes(lowerQuery)
+          ) {
+            results.push(item);
+            if (results.length >= limit) {
+              resolve(results);
+              return;
+            }
+          }
+        }
+        cursor.continue();
+      } else {
+        resolve(results);
+      }
+    };
+    req.onerror = () => reject(req.error);
+  });
+}

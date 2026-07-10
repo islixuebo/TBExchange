@@ -87,10 +87,18 @@ TCL on-prem Exchange 若启用 OAuth, 需向 IT 管理员获取:
 - 默认严格校验, 证书错误不静默跳过
 - `allowUntrustedCert` 偏好默认 `false` (见 [storage/prefs.js](../storage/prefs.js))
 - 企业内网自签证书场景需用户显式开启 (有风险提示)
+- 实现: `fetchEWS` 经 Experiment 特权 XMLHttpRequest + `mozBackgroundRequest`, 注册 `nsIBadCertListener2` / `nsISSLErrorListener` 回调按 `allowUntrustedCert` 决定放行 (见 [experiments/api.js](../experiments/api.js) `fetchEWS`)
 
 ### 4.3 网络代理
 - `proxy` 偏好支持 `http` / `socks` 类型 (见 [storage/prefs.js](../storage/prefs.js))
-- 适配企业内网代理环境 (Phase 4 完整实现, 当前预留配置)
+- `fetchEWS` 透传 `proxy` 配置到 XMLHttpRequest 通道, 适配企业内网代理环境
+- `EWSClient` 构造函数与所有操作透传 `proxy` (见 [ews/client.js](../ews/client.js))
+
+### 4.4 共享邮箱 / 代理访问 (delegate)
+- `getFolder`/`syncFolderItems`/`getItem` 等操作接受 `opts.mailbox` 参数
+- SOAP 层在 `DistinguishedFolderId` 内嵌 `<t:Mailbox><t:EmailAddress>` 元素
+- 适用: 行政助理查领导邮箱、公共邮箱 `shared@tcl.com`、会议室资源日历
+- 前提: 账户在 Exchange 已被授予对目标邮箱的 delegate 权限
 
 ## 5. 真实对接排错清单
 

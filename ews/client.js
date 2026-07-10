@@ -1,13 +1,15 @@
 /* ews/client.js — EWSClient: 高层操作编排
  * 聚合 Autodiscover + 各 operations, 提供统一 EWS 客户端入口。
- * 骨架闭环: autodiscover -> getFolder -> syncFolderItems -> getItem。
+ * 透传 SSL 证书校验控制与代理配置 (生产级网络层)。
  */
 
 import { autodiscover } from "./autodiscover.js";
 import { sendSOAP, buildEnvelope, requestServerVersion, extractResponseStatus } from "./soap.js";
 import { getFolder, syncFolderHierarchy } from "./operations/folders.js";
 import { syncFolderItems, getItem } from "./operations/items.js";
-import { sendItem, markItem, deleteItem } from "./operations/mail.js";
+import { sendItem, markItem, deleteItem, replyToItem, forwardItem } from "./operations/mail.js";
+import { getAttachments } from "./operations/attachments.js";
+import { findItems } from "./operations/search.js";
 
 /**
  * EWS 客户端。
@@ -18,31 +20,33 @@ export class EWSClient {
    * @param {string} [opts.serverUrl] - 已知 EWS URL (跳过 Autodiscover)
    * @param {object} opts.auth - 鉴权器实例 (BasicAuth/OAuth2Auth/MfaAuth)
    * @param {object} opts.account - 账户元信息 { email, displayName }
+   * @param {boolean} [opts.allowUntrustedCert=false] - 是否允许自签证书
+   * @param {object} [opts.proxy] - 代理配置 { type, host, port, username, password }
    */
-  constructor({ serverUrl, auth, account }) {
+  constructor({ serverUrl, auth, account, allowUntrustedCert = false, proxy }) {
     this.serverUrl = serverUrl || null;
     this.auth = auth;
     this.account = account;
+    this.allowUntrustedCert = allowUntrustedCert;
+    this.proxy = proxy;
   }
 
   /**
    * Autodiscover 探测 EWS 端点。
-   * @param {string} [email] - 默认用 account.email
-   * @returns {Promise<{ ewsUrl: string, displayName?: string }>}
    */
   async autodiscover(email = this.account.email) {
     const result = await autodiscover({
       email,
       headers: this.auth.getHeaders(),
+      allowUntrustedCert: this.allowUntrustedCert,
+      proxy: this.proxy,
     });
     this.serverUrl = result.ewsUrl;
     return result;
   }
 
   /**
-   * 内部: 发送 EWS SOAP 请求。
-   * @param {string} bodyInner - m: 命名空间下的请求体
-   * @returns {Promise<Document>}
+   * 内部: 发送 EWS SOAP 请求 (透传 SSL/代理)。
    */
   async _send(bodyInner) {
     if (!this.serverUrl) {
@@ -53,8 +57,9 @@ export class EWSClient {
       url: this.serverUrl,
       headers: this.auth.getHeaders(),
       body,
+      allowUntrustedCert: this.allowUntrustedCert,
+      proxy: this.proxy,
     });
-    // 校验 EWS 层响应
     const status = extractResponseStatus(doc);
     if (status.class !== "Success") {
       const err = new Error(
@@ -67,7 +72,7 @@ export class EWSClient {
     return doc;
   }
 
-  // —— 邮件操作 (本次实现) ——
+  // —— 邮件操作 ——
   getFolder(folderId) {
     return getFolder(this, folderId);
   }
@@ -96,7 +101,25 @@ export class EWSClient {
     return deleteItem(this, itemId, deleteType);
   }
 
-  // —— stubs (接口定义, 本次不实现, Phase 2-4) ——
+  replyToItem(itemId, body, replyAll = true) {
+    return replyToItem(this, itemId, body, replyAll);
+  }
+
+  forwardItem(itemId, body, toRecipients) {
+    return forwardItem(this, itemId, body, toRecipients);
+  }
+
+  // —— 附件 (生产实现) ——
+  getAttachments(attachmentIds) {
+    return getAttachments(this, attachmentIds);
+  }
+
+  // —— 邮件搜索 (远程 FindItem) ——
+  findItems(folderId, query, options) {
+    return findItems(this, folderId, query, options);
+  }
+
+  // —— stubs (Phase 2-4) ——
   syncContacts(folderId, syncState) {
     return Promise.reject(
       new Error("联系人同步尚未实现 (Phase 2). 接口已定义, 见 ews/operations/contacts.js")

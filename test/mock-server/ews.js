@@ -185,16 +185,103 @@ function handleEWS(req, res, account) {
     }
 
     if (body.includes("CreateItem")) {
+      // 区分回复/转发 (ReplyAllToItem/ForwardItem) 与新邮件
+      const isReply = body.includes("ReplyAllToItem") || body.includes("ReplyToItem");
+      const isForward = body.includes("ForwardItem");
+      const itemId = isReply ? "item-reply-001" : isForward ? "item-forward-001" : "item-sent-001";
       const resp = soapEnvelope(`
         <m:CreateItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages"
                               xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types">
           <m:ResponseMessages>
             <m:CreateItemResponseMessage ResponseClass="Success">
               <m:ResponseCode>NoError</m:ResponseCode>
-              <m:Items><t:Message><t:ItemId Id="item-sent-001"/></t:Message></m:Items>
+              <m:Items><t:Message><t:ItemId Id="${itemId}"/></t:Message></m:Items>
             </m:CreateItemResponseMessage>
           </m:ResponseMessages>
         </m:CreateItemResponse>`);
+      respond(res, 200, resp);
+      return;
+    }
+
+    if (body.includes("GetAttachment")) {
+      // 模拟附件内容 (Base64 "test content")
+      const resp = soapEnvelope(`
+        <m:GetAttachmentResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages"
+                                 xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types">
+          <m:ResponseMessages>
+            <m:GetAttachmentResponseMessage ResponseClass="Success">
+              <m:ResponseCode>NoError</m:ResponseCode>
+              <m:Attachments>
+                <t:FileAttachment>
+                  <t:AttachmentId Id="att-001"/>
+                  <t:Name>report.pdf</t:Name>
+                  <t:ContentType>application/pdf</t:ContentType>
+                  <t:Size>1024</t:Size>
+                  <t:IsInline>false</t:IsInline>
+                  <t:Content>dGVzdCBjb250ZW50</t:Content>
+                </t:FileAttachment>
+              </m:Attachments>
+            </m:GetAttachmentResponseMessage>
+          </m:ResponseMessages>
+        </m:GetAttachmentResponse>`);
+      respond(res, 200, resp);
+      return;
+    }
+
+    if (body.includes("FindItem")) {
+      // 模拟搜索: 含 "季度" 关键词返回 1 条
+      const itemsXml = body.includes("季度")
+        ? `<t:Message>
+            <t:ItemId Id="item-search-001"/>
+            <t:Subject>季度报告 Q2</t:Subject>
+            <t:DateTimeReceived>2026-07-10T08:30:00Z</t:DateTimeReceived>
+            <t:HasAttachments>true</t:HasAttachments>
+            <t:IsRead>false</t:IsRead>
+            <t:From><t:Mailbox><t:Name>PMO</t:Name></t:Mailbox></t:From>
+            <t:Size>4096</t:Size>
+          </t:Message>`
+        : "";
+      const total = body.includes("季度") ? 1 : 0;
+      const resp = soapEnvelope(`
+        <m:FindItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages"
+                            xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types">
+          <m:ResponseMessages>
+            <m:FindItemResponseMessage ResponseClass="Success">
+              <m:ResponseCode>NoError</m:ResponseCode>
+              <m:RootFolder IndexedPagingOffset="1" TotalItemsInView="${total}" IncludesLastItemInRange="true">
+                <t:Items>${itemsXml}</t:Items>
+              </m:RootFolder>
+            </m:FindItemResponseMessage>
+          </m:ResponseMessages>
+        </m:FindItemResponse>`);
+      respond(res, 200, resp);
+      return;
+    }
+
+    if (body.includes("UpdateItem")) {
+      const resp = soapEnvelope(`
+        <m:UpdateItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages"
+                              xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types">
+          <m:ResponseMessages>
+            <m:UpdateItemResponseMessage ResponseClass="Success">
+              <m:ResponseCode>NoError</m:ResponseCode>
+            </m:UpdateItemResponseMessage>
+          </m:ResponseMessages>
+        </m:UpdateItemResponse>`);
+      respond(res, 200, resp);
+      return;
+    }
+
+    if (body.includes("DeleteItem")) {
+      const resp = soapEnvelope(`
+        <m:DeleteItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages"
+                              xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types">
+          <m:ResponseMessages>
+            <m:DeleteItemResponseMessage ResponseClass="Success">
+              <m:ResponseCode>NoError</m:ResponseCode>
+            </m:DeleteItemResponseMessage>
+          </m:ResponseMessages>
+        </m:DeleteItemResponse>`);
       respond(res, 200, resp);
       return;
     }

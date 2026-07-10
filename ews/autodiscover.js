@@ -5,14 +5,21 @@
  *   1. https://<domain>/autodiscover/autodiscover.xml
  *   2. https://autodiscover.<domain>/autodiscover/autodiscover.xml
  *   3. (可选) SRV 记录重定向 — 本骨架暂不实现
+ *
+ * 网络层: 优先 Experiment fetchEWS (SSL/代理), fallback fetch。
  */
 
-import { buildEnvelope, parseXML, sendSOAP } from "./soap.js";
+import { parseXML } from "./soap.js";
+
+function escapeXml(s) {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
 
 /**
- * 构造 Autodiscover SOAP 请求体。
- * @param {string} email
- * @returns {string}
+ * 构造 Autodiscover 请求体。
  */
 function buildAutodiscoverBody(email) {
   return `<?xml version="1.0" encoding="utf-8"?>
@@ -24,20 +31,10 @@ function buildAutodiscoverBody(email) {
 </Autodiscover>`;
 }
 
-function escapeXml(s) {
-  return String(s)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
 /**
  * 从 Autodiscover 响应解析 EWS URL。
- * @param {Document} doc
- * @returns {{ ewsUrl: string, displayName?: string, folderRootId?: string }}
  */
 function parseAutodiscoverResponse(doc) {
-  // EWSUrl 在 EXCH/EXPR Protocol 段下
   const ewsUrlNodes = doc.getElementsByTagName("EwsUrl");
   if (!ewsUrlNodes.length) {
     throw new Error("Autodiscover 响应未包含 EwsUrl");
@@ -52,8 +49,6 @@ function parseAutodiscoverResponse(doc) {
 
 /**
  * 生成候选 Autodiscover URL 列表。
- * @param {string} email
- * @returns {string[]}
  */
 function candidateUrls(email) {
   const domain = email.split("@")[1];
@@ -65,43 +60,67 @@ function candidateUrls(email) {
 }
 
 /**
+ * 单次 HTTP POST (优先特权 fetchEWS, fallback fetch)。
+ */
+async function httpPost(url, headers, body, timeout, allowUntrustedCert, proxy) {
+  if (typeof browser !== "undefined" && browser.tbexchange && browser.tbexchange.fetchEWS) {
+    return browser.tbexchange.fetchEWS({
+      url,
+      method: "POST",
+      headers: { "Content-Type": "text/xml; charset=utf-8", ...headers },
+      body,
+      timeoutMs: timeout,
+      allowUntrustedCert,
+      proxy,
+    });
+  }
+  // Node 测试环境
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+  try {
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "text/xml; charset=utf-8", ...headers },
+      body,
+      signal: controller.signal,
+    });
+    const text = await resp.text();
+    return { status: resp.status, body: text, ok: resp.ok, statusText: resp.statusText };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * 执行 Autodiscover 探测。
  * @param {object} opts
  * @param {string} opts.email
  * @param {object} opts.headers - 鉴权头
  * @param {number} [opts.timeout=15000]
+ * @param {boolean} [opts.allowUntrustedCert=false]
+ * @param {object} [opts.proxy]
  * @returns {Promise<{ ewsUrl: string, displayName?: string }>}
  */
-export async function autodiscover({ email, headers, timeout = 15000 }) {
+export async function autodiscover({
+  email,
+  headers,
+  timeout = 15000,
+  allowUntrustedCert = false,
+  proxy,
+}) {
   const candidates = candidateUrls(email);
   const errors = [];
   for (const url of candidates) {
     try {
       const body = buildAutodiscoverBody(email);
-      // Autodiscover 用普通 POST (非 SOAP 信封, 自有 schema)
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeout);
-      try {
-        const resp = await fetch(url, {
-          method: "POST",
-          headers: {
-            "Content-Type": "text/xml; charset=utf-8",
-            ...headers,
-          },
-          body,
-          signal: controller.signal,
-        });
-        if (!resp.ok) {
-          errors.push(`${url} -> HTTP ${resp.status}`);
-          continue;
-        }
-        const text = await resp.text();
-        const doc = parseXML(text);
-        const result = parseAutodiscoverResponse(doc);
-        return result;
-      } finally {
-        clearTimeout(timer);
+      const resp = await httpPost(url, headers, body, timeout, allowUntrustedCert, proxy);
+      if (!resp.ok) {
+        errors.push(`${url} -> HTTP ${resp.status}`);
+        continue;
       }
+      const doc = parseXML(resp.body);
+      const result = parseAutodiscoverResponse(doc);
+      return result;
     } catch (e) {
       errors.push(`${url} -> ${e.message}`);
     }

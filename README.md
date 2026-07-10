@@ -4,14 +4,19 @@
 
 ## 状态
 
-当前版本 `v0.1.0` — **设计文档 + 参考实现骨架**。
+当前版本 `v0.2.0` — **生产加固版** (TB152 Experiment API 合规 + EWS 协议补全)。
 
 已实现 (可跑通闭环):
-- WebExtension Experiment 注册 EWS 账户类型 (账户中心 Exchange 入口)
+- WebExtension Experiment 注册 EWS 账户类型 (`tbexchange-ews`, 避免与 TB145+ 原生 `exchange` 冲突)
 - Autodiscover 自动发现 EWS 端点 (失败回退手动填写)
-- Basic Auth 鉴权 (nsILoginManager 加密存储凭证)
+- Basic Auth 鉴权 (`nsILoginManager` 异步 API 加密存储凭证)
 - 邮件增量同步 (SyncFolderItems + GetItem + IndexedDB 缓存)
 - 邮件发送 / 标记已读星标 / 删除
+- **邮件回复 / 转发** (CreateItem + ReplyAllToItem/ReplyToItem/ForwardItem + ReferenceItemId)
+- **附件下载** (GetAttachment, 批量 ≤50, Base64 内容, 超大附件错误识别)
+- **邮件搜索** (FindItem + Restriction/QueryString, 本地 IndexedDB 优先 + 远程兜底)
+- **共享邮箱代理访问** (GetFolder/SyncFolderItems + DistinguishedFolderId + Mailbox)
+- **特权网络传输** (`fetchEWS` 经 XMLHttpRequest + `mozBackgroundRequest`, 支持自签证书 + 代理)
 - 同步引擎 (调度 + 指数退避 + 错误分类)
 - UI: 账户向导 / 同步面板 / 错误日志 / 选项页
 
@@ -28,7 +33,13 @@
 ## 技术要点
 
 - **WebExtension Experiment** 特权桥接 (非废弃 Legacy XUL, Owl/ExQuilla 同方式)
+  - TB152 ESM 导入 (`ChromeUtils.importESModule`), `context.callOnClose` 生命周期
+  - 账户类型 `tbexchange-ews` (避免与 TB145+ 原生 `exchange` 冲突)
+  - `nsILoginManager` 异步 API (`searchLoginsAsync` / `addLoginAsync` / `removeLoginAsync`)
 - **自研 SOAP/XML** (无外部依赖, 浏览器内置 DOMParser)
+- **特权网络传输** `fetchEWS` (XMLHttpRequest + `mozBackgroundRequest` + 证书/SSL 回调)
+  - 支持企业内网自签证书 (`allowUntrustedCert`, 用户显式开启)
+  - 支持 HTTP/SOCKS 代理
 - **凭证加密** (nsILoginManager 主密钥加密)
 - 宿主锁定 Thunderbird 152.x
 
@@ -49,7 +60,7 @@ docs/                   架构 / SOAP 示例 / TCL 配置 / 测试说明
 ## 构建
 
 ```bash
-./build.sh              # 产出 dist/tbexchange-0.1.0.xpi
+./build.sh              # 产出 dist/tbexchange-0.2.0.xpi
 ```
 
 安装: Thunderbird → 附加组件 → 齿轮 → 从文件安装附加组件 → 选择 XPI。
@@ -57,10 +68,10 @@ docs/                   架构 / SOAP 示例 / TCL 配置 / 测试说明
 ## 测试
 
 ```bash
-node test/runner.js     # 62 项测试 (Mock EWS 服务器)
+node test/runner.js     # 176 项测试 (Mock EWS 服务器)
 ```
 
-覆盖: Autodiscover 探测、Basic Auth 登录、账户锁定、MFA 二次验证、增量同步、冲突退避、网络超时排错、缓存逻辑。
+覆盖: Autodiscover 探测、Basic Auth 登录、账户锁定、MFA 二次验证、增量同步、冲突退避、网络超时排错、缓存逻辑、附件下载 (GetAttachment + Base64)、邮件搜索 (FindItem + Restriction)、回复/转发 (CreateItem + ReferenceItemId)、标记/删除 (UpdateItem/DeleteItem)、共享邮箱代理访问 (delegate Mailbox)。
 
 ## 文档
 

@@ -1,12 +1,12 @@
 {
   "manifest_version": 2,
   "name": "TBExchange — EWS for Thunderbird",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Open-source Exchange EWS provider for Thunderbird. Mail/Contacts/Calendar/Tasks sync via EWS SOAP. Alternative to Owl for Exchange / ExQuilla.",
   "author": "islixuebo",
   "homepage_url": "https://github.com/islixuebo/tbexchange",
 
-  "applications": {
+  "browser_specific_settings": {
     "gecko": {
       "id": "tbexchange@islixuebo.github.io",
       "strict_min_version": "152.0",
@@ -14,18 +14,20 @@
     }
   },
 
-  "minimum_opera_version": "102",
   "permissions": [
     "storage",
     "accountsRead",
     "accountsFolders",
     "messagesRead",
+    "messagesMove",
+    "messagesUpdate",
+    "messagesDelete",
     "addressBooks",
     "calendars",
     "notifications",
     "idle",
     "tabs",
-    "webRequest"
+    "downloads"
   ],
   "background": {
     "scripts": ["background/background.js"]
@@ -40,15 +42,11 @@
       "schema": "experiments/schema.json",
       "parent": {
         "scopes": ["addon_parent"],
-        "script": "experiments/api.js",
-        "events": ["startup"]
+        "paths": [["tbexchange"]],
+        "script": "experiments/api.js"
       }
     }
   },
 
-  "default_locale": "en-US",
-
-  "icons": {
-    "64": "ui/icons/icon-64.png"
-  }
+  "default_locale": "en-US"
 }

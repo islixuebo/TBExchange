@@ -53,6 +53,16 @@ EWS Schema 版本: `Exchange2016`。命名空间:
 
 响应含 `<t:FolderId Id="..."/>` (folderId)、`<t:TotalCount>`、`<t:UnreadCount>`。实现见 [ews/operations/folders.js](../ews/operations/folders.js) `getFolder()`。
 
+**共享邮箱代理访问** (delegate): `DistinguishedFolderId` 内嵌 `Mailbox` 元素指定他人邮箱:
+```xml
+<m:FolderIds>
+  <t:DistinguishedFolderId Id="inbox">
+    <t:Mailbox><t:EmailAddress>shared@tcl.com</t:EmailAddress></t:Mailbox>
+  </t:DistinguishedFolderId>
+</m:FolderIds>
+```
+`getFolder(folderId, { mailbox: "shared@tcl.com" })` 透传, 适用于 SyncFolderItems/GetItem 等所有操作。
+
 ## 3. SyncFolderItems (邮件增量同步)
 
 按 syncState 增量拉取文件夹内邮件变更 (create/update/delete)。
@@ -162,6 +172,131 @@ EWS Schema 版本: `Exchange2016`。命名空间:
 ```
 
 实现见 [ews/operations/mail.js](../ews/operations/mail.js) `sendItem()`。
+
+## 5.1 CreateItem — 回复 / 转发 (ReferenceItemId)
+
+回复/转发用 `CreateItem` + `ReplyAllToItem`/`ReplyToItem`/`ForwardItem`, 经 `ReferenceItemId` 关联原邮件。
+
+**回复全部:**
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope ...>
+  <soap:Body>
+    <t:RequestServerVersion Version="Exchange2016"/>
+    <m:CreateItem MessageDisposition="SendAndSaveCopy">
+      <m:SavedItemFolderId>
+        <t:DistinguishedFolderId Id="sentitems"/>
+      </m:SavedItemFolderId>
+      <m:Items>
+        <t:ReplyAllToItem>
+          <t:Subject>RE:</t:Subject>
+          <t:NewBodyContent BodyType="Text">收到, 本周内处理</t:NewBodyContent>
+          <t:ReferenceItemId Id="item-001"/>
+        </t:ReplyAllToItem>
+      </m:Items>
+    </m:CreateItem>
+  </soap:Body>
+</soap:Envelope>
+```
+
+**转发** (额外含 `ToRecipients`):
+```xml
+<t:ForwardItem>
+  <t:Subject>FW:</t:Subject>
+  <t:ToRecipients>
+    <t:Mailbox><t:EmailAddress>colleague@tcl.com</t:EmailAddress></t:Mailbox>
+  </t:ToRecipients>
+  <t:NewBodyContent BodyType="Text">请查阅</t:NewBodyContent>
+  <t:ReferenceItemId Id="item-002"/>
+</t:ForwardItem>
+```
+
+实现见 [ews/operations/mail.js](../ews/operations/mail.js) `replyToItem()` / `forwardItem()`。
+
+## 5.2 GetAttachment — 附件下载
+
+两步流程: GetItem (含 `item:Attachments`) 拿附件 ID → GetAttachment 拉 Base64 内容。
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope ...>
+  <soap:Body>
+    <t:RequestServerVersion Version="Exchange2016"/>
+    <m:GetAttachment>
+      <m:AttachmentShape>
+        <t:BaseShape>IdOnly</t:BaseShape>
+        <t:AdditionalProperties>
+          <t:FieldURI FieldURI="item:Attachments"/>
+        </t:AdditionalProperties>
+      </m:AttachmentShape>
+      <m:AttachmentIds>
+        <t:AttachmentId Id="att-001"/>
+      </m:AttachmentIds>
+    </m:GetAttachment>
+  </soap:Body>
+</soap:Envelope>
+```
+
+响应:
+```xml
+<m:GetAttachmentResponseMessage ResponseClass="Success">
+  <m:ResponseCode>NoError</m:ResponseCode>
+  <m:Attachments>
+    <t:FileAttachment>
+      <t:AttachmentId Id="att-001"/>
+      <t:Name>report.pdf</t:Name>
+      <t:ContentType>application/pdf</t:ContentType>
+      <t:Size>1024</t:Size>
+      <t:IsInline>false</t:IsInline>
+      <t:Content>dGVzdCBjb250ZW50</t:Content>
+    </t:FileAttachment>
+  </m:Attachments>
+</m:GetAttachmentResponseMessage>
+```
+
+> 限制: Base64 一次性返回, 单附件约 48MB 上限。批量建议 ≤50 防 throttling。超大附件返回 `ErrorDataSizeLimitExceeded`。
+
+实现见 [ews/operations/attachments.js](../ews/operations/attachments.js) `getAttachments()` / `extractAttachmentMeta()`。
+
+## 5.3 FindItem — 邮件搜索
+
+`FindItem` + `Restriction` (Contains 子串匹配) 或 `QueryString` (AQS 全文)。
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope ...>
+  <soap:Body>
+    <t:RequestServerVersion Version="Exchange2016"/>
+    <m:FindItem Traversal="Shallow">
+      <m:ItemShape>
+        <t:BaseShape>IdOnly</t:BaseShape>
+        <t:AdditionalProperties>
+          <t:FieldURI FieldURI="item:Subject"/>
+          <t:FieldURI FieldURI="item:DateTimeReceived"/>
+          <t:FieldURI FieldURI="item:HasAttachments"/>
+          <t:FieldURI FieldURI="message:From"/>
+          <t:FieldURI FieldURI="message:IsRead"/>
+          <t:FieldURI FieldURI="message:Size"/>
+        </t:AdditionalProperties>
+      </m:ItemShape>
+      <m:IndexedPageItemView MaxEntriesReturned="50" Offset="0" BasePoint="Beginning"/>
+      <m:Restriction>
+        <t:Contains ContainmentMode="Substring" ContainmentComparison="IgnoreCase">
+          <t:FieldURI FieldURI="item:Subject"/>
+          <t:Constant Value="季度"/>
+        </t:Contains>
+      </m:Restriction>
+      <m:ParentFolderIds>
+        <t:DistinguishedFolderId Id="inbox"/>
+      </m:ParentFolderIds>
+    </m:FindItem>
+  </soap:Body>
+</soap:Envelope>
+```
+
+> 限制: FindItem 仅返回可流式属性前 512 字节, **不返回 Body 全文**; From 只返回 Name, 不返回 EmailAddress。需完整详情用 GetItem。全文搜索优先 `QueryString` (走内容索引)。
+
+实现见 [ews/operations/search.js](../ews/operations/search.js) `findItems()`。
 
 ## 6. UpdateItem — 标记已读/星标
 
@@ -277,4 +412,6 @@ EWS Schema 版本: `Exchange2016`。命名空间:
 | `ErrorAccessDenied` | 权限不足 | 提示权限问题 |
 | `ErrorInvalidIdMalformed` | itemId 格式错 | 跳过该项 |
 | `ErrorItemNotFound` | 邮件已不存在 | 删本地缓存 |
+| `ErrorDataSizeLimitExceeded` | 附件超大小上限 (~48MB) | 提示用户用 OWA 下载, 不阻塞同步 |
+| `ErrorServerBusy` | 服务器限流 | 指数退避, 遵循 `BackOffMilliseconds` |
 | `ErrorMailboxStoreUnavailable` | 邮箱存储不可用 | 退避重试 |

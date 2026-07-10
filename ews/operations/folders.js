@@ -11,19 +11,30 @@ const DISTINGUISHED_FOLDERS = [
   "outbox",
 ];
 
+function escapeXml(s) {
+  return String(s || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
 /**
  * GetFolder: 按文件夹 ID 或 DistinguishedFolderId 获取文件夹信息。
  * @param {object} client - EWSClient 实例
  * @param {string} folderId - 文件夹 ID 或 distinguished 名称
+ * @param {object} [opts] - { mailbox: 共享邮箱地址 (delegate 访问) }
  * @returns {Promise<{ folderId: string, displayName: string, totalCount: number, unreadCount: number, childFolderCount: number }>}
  */
-export async function getFolder(client, folderId) {
-  // 判断是 distinguished 还是显式 ID
+export async function getFolder(client, folderId, opts = {}) {
   const isDistinguished = DISTINGUISHED_FOLDERS.includes(
     folderId.toLowerCase()
   );
+  // 共享邮箱 delegate 访问: DistinguishedFolderId 下加 Mailbox 元素
+  const mailboxXml = opts.mailbox
+    ? `<t:Mailbox><t:EmailAddress>${escapeXml(opts.mailbox)}</t:EmailAddress></t:Mailbox>`
+    : "";
   const idXml = isDistinguished
-    ? `<t:DistinguishedFolderId Id="${folderId}"/>`
+    ? `<t:DistinguishedFolderId Id="${folderId}">${mailboxXml}</t:DistinguishedFolderId>`
     : `<t:FolderId Id="${folderId}"/>`;
 
   const bodyInner = `

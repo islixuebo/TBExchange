@@ -1,69 +1,95 @@
 [
   {
     "namespace": "tbexchange",
-    "description": "TBExchange Experiment API: EWS 账户类型注册、凭证加密存储、Lightning provider / AB 目录注册。特权 chrome 桥接。",
+    "description": "TBExchange Experiment API: EWS 账户类型注册、凭证加密存储、网络控制 (SSL/代理)、Lightning provider / AB 目录注册。特权 chrome 桥接。TB152 MailExtension Experiment (MV2)。",
+
+    "types": [
+      {
+        "id": "Credential",
+        "type": "object",
+        "properties": {
+          "username": { "type": "string" },
+          "password": { "type": "string" }
+        },
+        "required": ["username", "password"]
+      },
+      {
+        "id": "AccountConfig",
+        "type": "object",
+        "properties": {
+          "email": { "type": "string" },
+          "ewsUrl": { "type": "string" },
+          "displayName": { "type": "string" },
+          "authMethod": { "type": "string" }
+        },
+        "required": ["email", "ewsUrl"]
+      },
+      {
+        "id": "ProxyConfig",
+        "type": "object",
+        "properties": {
+          "type": { "type": "string", "description": "http | socks | none" },
+          "host": { "type": "string" },
+          "port": { "type": "integer" },
+          "username": { "type": "string" },
+          "password": { "type": "string" }
+        }
+      }
+    ],
 
     "functions": [
       {
         "name": "registerAccountType",
         "type": "function",
-        "description": "注册 EWS 账户类型, 注入账户中心 \"需要附加组件\" 的 Exchange 选项。",
-        "async": true,
-        "parameters": [
-          {
-            "name": "type",
-            "type": "string",
-            "description": "账户类型标识, 固定 \"exchange\""
-          }
-        ]
-      },
-      {
-        "name": "unregisterAccountType",
-        "type": "function",
-        "description": "注销 EWS 账户类型 (卸载时调用)。",
+        "description": "注册 EWS 账户类型 (写入 mail.accountmanager.localtypes), 注入账户中心 Exchange 选项。注意: 使用 'tbexchange-ews' 避免与 TB145+ 原生 EWS 类型冲突。",
         "async": true,
         "parameters": [
           { "name": "type", "type": "string" }
         ]
       },
       {
+        "name": "unregisterAccountType",
+        "type": "function",
+        "description": "注销 EWS 账户类型 (卸载时)。",
+        "async": true,
+        "parameters": [
+          { "name": "type", "type": "string" }
+        ]
+      },
+      {
+        "name": "createMailAccount",
+        "type": "function",
+        "description": "在账户中心创建 EWS 邮件账户节点 (MailServices.accounts)。",
+        "async": true,
+        "parameters": [
+          { "name": "config", "$ref": "AccountConfig" }
+        ],
+        "returns": { "type": "string", "description": "创建的 account key" }
+      },
+      {
         "name": "setCredential",
         "type": "function",
-        "description": "写入凭证到 nsILoginManager (主密钥加密存储)。",
+        "description": "写入凭证到 nsILoginManager (主密钥加密)。TB152 使用 addLoginAsync。",
         "async": true,
         "parameters": [
           { "name": "accountId", "type": "string" },
-          {
-            "name": "credential",
-            "type": "object",
-            "properties": {
-              "username": { "type": "string" },
-              "password": { "type": "string" }
-            },
-            "required": ["username", "password"]
-          }
+          { "name": "credential", "$ref": "Credential" }
         ]
       },
       {
         "name": "getCredential",
         "type": "function",
-        "description": "从 nsILoginManager 读取凭证。",
+        "description": "从 nsILoginManager 读取凭证 (searchLoginsAsync)。",
         "async": true,
         "parameters": [
           { "name": "accountId", "type": "string" }
         ],
-        "returns": {
-          "type": "object",
-          "properties": {
-            "username": { "type": "string" },
-            "password": { "type": "string" }
-          }
-        }
+        "returns": { "$ref": "Credential", "optional": true }
       },
       {
         "name": "removeCredential",
         "type": "function",
-        "description": "删除指定账户凭证。",
+        "description": "删除指定账户凭证 (removeLoginAsync)。",
         "async": true,
         "parameters": [
           { "name": "accountId", "type": "string" }
@@ -72,7 +98,7 @@
       {
         "name": "registerCalendarProvider",
         "type": "function",
-        "description": "注册 Lightning 日历 provider (本次 stub)。",
+        "description": "注册 Lightning 日历 provider (calICalendarManager.registerCalendarProvider)。本次 stub。",
         "async": true,
         "parameters": [
           { "name": "name", "type": "string" }
@@ -81,31 +107,42 @@
       {
         "name": "registerAddressBook",
         "type": "function",
-        "description": "注册通讯录目录 (本次 stub)。",
+        "description": "注册通讯录目录。GAL 搜索建议用内置 addressBooks.provider API 而非此函数。本次 stub。",
         "async": true,
         "parameters": [
           { "name": "name", "type": "string" }
         ]
       },
       {
-        "name": "createMailAccount",
+        "name": "fetchEWS",
         "type": "function",
-        "description": "在账户中心创建 EWS 邮件账户节点。",
+        "description": "特权 fetch: 发送 EWS SOAP 请求, 支持 SSL 证书校验控制与代理。WebExtension 侧 fetch 无法处理自签证书/代理, 故经 Experiment 桥接到 nsIXMLHttpRequest/nsIIOService。",
         "async": true,
         "parameters": [
           {
-            "name": "config",
+            "name": "options",
             "type": "object",
             "properties": {
-              "email": { "type": "string" },
-              "ewsUrl": { "type": "string" },
-              "displayName": { "type": "string" },
-              "authMethod": { "type": "string" }
+              "url": { "type": "string" },
+              "method": { "type": "string" },
+              "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+              "body": { "type": "string" },
+              "timeoutMs": { "type": "integer" },
+              "allowUntrustedCert": { "type": "boolean" },
+              "proxy": { "$ref": "ProxyConfig" }
             },
-            "required": ["email", "ewsUrl"]
+            "required": ["url"]
           }
         ],
-        "returns": { "type": "string", "description": "创建的 accountId" }
+        "returns": {
+          "type": "object",
+          "properties": {
+            "status": { "type": "integer" },
+            "statusText": { "type": "string" },
+            "body": { "type": "string" },
+            "ok": { "type": "boolean" }
+          }
+        }
       }
     ],
 
