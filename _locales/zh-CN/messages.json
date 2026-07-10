@@ -1,0 +1,33 @@
+{
+  "extensionName": "TBExchange — Thunderbird EWS 插件",
+  "extensionDescription": "开源 Exchange EWS 提供者, 通过 EWS SOAP 同步邮件/联系人/日历/任务。",
+
+  "wizardTitle": "Exchange (EWS) 账户配置",
+  "basicAuthWarning": "注意: Basic Auth 仅限内网/HTTPS 环境, 公网建议使用 OAuth2 (后续版本支持)。",
+  "email": "邮箱地址",
+  "username": "用户名 (域\\账号)",
+  "password": "密码",
+  "ewsUrl": "EWS 服务地址 (可选, 留空自动发现)",
+  "displayName": "显示名称",
+  "testBtn": "测试连接",
+  "createBtn": "创建账户",
+
+  "optionsTitle": "TBExchange 设置",
+  "syncSettings": "同步设置",
+  "syncInterval": "同步周期 (分钟, 5~1440)",
+  "accountManagement": "账户管理",
+  "addAccount": "添加 Exchange 账户",
+  "openSyncPanel": "打开同步面板",
+  "openErrorLog": "查看错误日志",
+  "about": "关于",
+  "aboutNote": "当前版本: 邮件同步已实现, 联系人/日历/任务/OAuth/MFA 为后续阶段。",
+
+  "syncPanelTitle": "同步进度面板",
+  "colAccount": "账户",
+  "colFolder": "文件夹",
+  "colStatus": "状态",
+  "colLastSync": "上次同步",
+  "colAction": "操作",
+
+  "errorLogTitle": "同步错误日志"
+}

@@ -1,0 +1,131 @@
+[
+  {
+    "namespace": "tbexchange",
+    "description": "TBExchange Experiment API: EWS 账户类型注册、凭证加密存储、Lightning provider / AB 目录注册。特权 chrome 桥接。",
+
+    "functions": [
+      {
+        "name": "registerAccountType",
+        "type": "function",
+        "description": "注册 EWS 账户类型, 注入账户中心 \"需要附加组件\" 的 Exchange 选项。",
+        "async": true,
+        "parameters": [
+          {
+            "name": "type",
+            "type": "string",
+            "description": "账户类型标识, 固定 \"exchange\""
+          }
+        ]
+      },
+      {
+        "name": "unregisterAccountType",
+        "type": "function",
+        "description": "注销 EWS 账户类型 (卸载时调用)。",
+        "async": true,
+        "parameters": [
+          { "name": "type", "type": "string" }
+        ]
+      },
+      {
+        "name": "setCredential",
+        "type": "function",
+        "description": "写入凭证到 nsILoginManager (主密钥加密存储)。",
+        "async": true,
+        "parameters": [
+          { "name": "accountId", "type": "string" },
+          {
+            "name": "credential",
+            "type": "object",
+            "properties": {
+              "username": { "type": "string" },
+              "password": { "type": "string" }
+            },
+            "required": ["username", "password"]
+          }
+        ]
+      },
+      {
+        "name": "getCredential",
+        "type": "function",
+        "description": "从 nsILoginManager 读取凭证。",
+        "async": true,
+        "parameters": [
+          { "name": "accountId", "type": "string" }
+        ],
+        "returns": {
+          "type": "object",
+          "properties": {
+            "username": { "type": "string" },
+            "password": { "type": "string" }
+          }
+        }
+      },
+      {
+        "name": "removeCredential",
+        "type": "function",
+        "description": "删除指定账户凭证。",
+        "async": true,
+        "parameters": [
+          { "name": "accountId", "type": "string" }
+        ]
+      },
+      {
+        "name": "registerCalendarProvider",
+        "type": "function",
+        "description": "注册 Lightning 日历 provider (本次 stub)。",
+        "async": true,
+        "parameters": [
+          { "name": "name", "type": "string" }
+        ]
+      },
+      {
+        "name": "registerAddressBook",
+        "type": "function",
+        "description": "注册通讯录目录 (本次 stub)。",
+        "async": true,
+        "parameters": [
+          { "name": "name", "type": "string" }
+        ]
+      },
+      {
+        "name": "createMailAccount",
+        "type": "function",
+        "description": "在账户中心创建 EWS 邮件账户节点。",
+        "async": true,
+        "parameters": [
+          {
+            "name": "config",
+            "type": "object",
+            "properties": {
+              "email": { "type": "string" },
+              "ewsUrl": { "type": "string" },
+              "displayName": { "type": "string" },
+              "authMethod": { "type": "string" }
+            },
+            "required": ["email", "ewsUrl"]
+          }
+        ],
+        "returns": { "type": "string", "description": "创建的 accountId" }
+      }
+    ],
+
+    "events": [
+      {
+        "name": "onAccountAdded",
+        "type": "function",
+        "description": "EWS 账户添加后触发。",
+        "parameters": [
+          { "name": "accountId", "type": "string" }
+        ]
+      },
+      {
+        "name": "onAccountRemoved",
+        "type": "function",
+        "description": "EWS 账户删除后触发。",
+        "parameters": [
+          { "name": "accountId", "type": "string" }
+        ]
+      }
+    ]
+  }
+]

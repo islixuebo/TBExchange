@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>TBExchange 错误日志</title>
+  <link rel="stylesheet" href="../common.css" />
+</head>
+<body>
+  <div class="panel">
+    <h1 data-i18n="errorLogTitle">同步错误日志</h1>
+    <p><button id="refresh">刷新</button> <button id="clear">清空</button></p>
+    <table>
+      <thead>
+        <tr>
+          <th>时间</th>
+          <th>账户</th>
+          <th>文件夹</th>
+          <th>错误码</th>
+          <th>信息</th>
+        </tr>
+      </thead>
+      <tbody id="logTable"></tbody>
+    </table>
+  </div>
+  <script src="error-log.js"></script>
+</body>
+</html>

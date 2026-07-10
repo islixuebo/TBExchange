@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>TBExchange 同步面板</title>
+  <link rel="stylesheet" href="../common.css" />
+</head>
+<body>
+  <div class="panel">
+    <h1 data-i18n="syncPanelTitle">同步进度面板</h1>
+    <table>
+      <thead>
+        <tr>
+          <th data-i18n="colAccount">账户</th>
+          <th data-i18n="colFolder">文件夹</th>
+          <th data-i18n="colStatus">状态</th>
+          <th data-i18n="colLastSync">上次同步</th>
+          <th data-i18n="colAction">操作</th>
+        </tr>
+      </thead>
+      <tbody id="syncTable"></tbody>
+    </table>
+  </div>
+  <script src="sync-panel.js"></script>
+</body>
+</html>

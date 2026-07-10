@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>TBExchange 选项</title>
+  <link rel="stylesheet" href="common.css" />
+</head>
+<body>
+  <div class="options">
+    <h1 data-i18n="optionsTitle">TBExchange 设置</h1>
+
+    <section>
+      <h2 data-i18n="syncSettings">同步设置</h2>
+      <label>
+        <span data-i18n="syncInterval">同步周期 (分钟, 5~1440)</span>
+        <input type="number" id="syncInterval" min="5" max="1440" value="5" />
+      </label>
+    </section>
+
+    <section>
+      <h2 data-i18n="accountManagement">账户管理</h2>
+      <button id="openWizard" data-i18n="addAccount">添加 Exchange 账户</button>
+      <button id="openSyncPanel" data-i18n="openSyncPanel">打开同步面板</button>
+      <button id="openErrorLog" data-i18n="openErrorLog">查看错误日志</button>
+    </section>
+
+    <section>
+      <h2 data-i18n="about">关于</h2>
+      <p>TBExchange v0.1.0 — 开源 EWS 插件 (MIT)</p>
+      <p data-i18n="aboutNote">当前版本: 邮件同步已实现, 联系人/日历/任务/OAuth/MFA 为后续阶段。</p>
+    </section>
+  </div>
+  <script src="options.js"></script>
+</body>
+</html>

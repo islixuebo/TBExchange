@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>TBExchange — 账户配置向导</title>
+  <link rel="stylesheet" href="../ui/common.css" />
+</head>
+<body>
+  <div class="wizard">
+    <h1 data-i18n="wizardTitle">Exchange (EWS) 账户配置</h1>
+    <p class="warning" data-i18n="basicAuthWarning">
+      注意: Basic Auth 仅限内网/HTTPS 环境, 公网建议使用 OAuth2 (后续版本支持)。
+    </p>
+
+    <form id="accountForm">
+      <label>
+        <span data-i18n="email">邮箱地址</span>
+        <input type="email" id="email" required placeholder="user@tcl.com" />
+      </label>
+
+      <label>
+        <span data-i18n="username">用户名 (域\账号)</span>
+        <input type="text" id="username" required placeholder="TCL\user" />
+      </label>
+
+      <label>
+        <span data-i18n="password">密码</span>
+        <input type="password" id="password" required />
+      </label>
+
+      <label>
+        <span data-i18n="ewsUrl">EWS 服务地址 (可选, 留空自动发现)</span>
+        <input type="url" id="ewsUrl" placeholder="https://webmail.tcl.com/EWS/Exchange.asmx" />
+      </label>
+
+      <label>
+        <span data-i18n="displayName">显示名称</span>
+        <input type="text" id="displayName" placeholder="我的 Exchange 邮箱" />
+      </label>
+
+      <div class="actions">
+        <button type="button" id="testBtn" data-i18n="testBtn">测试连接</button>
+        <button type="submit" id="createBtn" data-i18n="createBtn">创建账户</button>
+      </div>
+    </form>
+
+    <div id="status" class="status"></div>
+  </div>
+  <script src="wizard.js"></script>
+</body>
+</html>

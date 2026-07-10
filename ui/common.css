@@ -1,0 +1,72 @@
+/* ui/common.css — 共用样式 */
+:root {
+  --bg: #f9f9fb;
+  --fg: #1a1a2e;
+  --primary: #0a84ff;
+  --border: #d0d0e0;
+  --error: #d70022;
+  --success: #1a8754;
+  --warning: #bf6900;
+}
+* { box-sizing: border-box; }
+body {
+  font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  margin: 0;
+  padding: 16px;
+}
+.wizard, .panel, .options {
+  max-width: 560px;
+  margin: 0 auto;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px;
+}
+h1 { font-size: 18px; margin-top: 0; }
+label {
+  display: block;
+  margin-bottom: 12px;
+}
+label > span {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 4px;
+  color: #555;
+}
+input[type="text"], input[type="email"], input[type="url"],
+input[type="password"], input[type="number"], select {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 14px;
+}
+.actions { display: flex; gap: 8px; margin-top: 16px; }
+button {
+  padding: 8px 16px;
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: #fff;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+}
+button:hover { opacity: 0.9; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+.warning {
+  background: #fff8e1;
+  border: 1px solid #ffe082;
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--warning);
+}
+.status { margin-top: 12px; padding: 8px 12px; border-radius: 4px; font-size: 13px; }
+.status.info { background: #e3f2fd; color: #0a6cbf; }
+.status.success { background: #e8f5e9; color: var(--success); }
+.status.error { background: #fde7e9; color: var(--error); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+th { background: #f0f0f5; }
